@@ -812,6 +812,7 @@ function renderCdrCase(cdr) {
 function setPageButtons(isCdr) {
   $('openBooklet').hidden = isCdr;
   $('cdrAdd').hidden = !isCdr;
+  $('cdrRandomize').hidden = !isCdr;
 }
 
 function openAlbum(key) {
@@ -841,6 +842,7 @@ function openCdr(id, { keepFlip = false } = {}) {
   $('albumTitle').textContent = cdr.title;
   $('albumMeta').textContent = cdrMeta(cdr) + (cdr.tracks.length ? '' : ' · nothing burned yet: tap + ADD SONGS, or use ••• next to any song');
   setPageButtons(true);
+  $('cdrRandomize').disabled = cdr.tracks.length < 2;
   if (!keepFlip) $('caseFlip').classList.remove('flipped');
   $('albumList').dataset.cdr = id;
   trackRows($('albumList'), cdrTracks(cdr), 'position', true);
@@ -1223,6 +1225,35 @@ $('playAlbum').onclick = () => {
 };
 $('openBooklet').onclick = openBooklet;
 $('cdrAdd').onclick = () => { playSound('press'); const c = findCdr(shownCdr); if (c) openSongPicker(c); };
+$('cdrRandomize').onclick = async () => {
+  const cdr = findCdr(shownCdr);
+  if (!cdr || cdr.tracks.length < 2) return;
+  if (!confirm(`Randomize the saved song order on “${cdr.title}”?`)) return;
+  const button = $('cdrRandomize');
+  button.disabled = true;
+  try {
+    const before = [...cdr.tracks], tracks = [...before];
+    for (let i = tracks.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tracks[i], tracks[j]] = [tracks[j], tracks[i]];
+    }
+    if (tracks.every((id, i) => id === before[i])) {
+      const j = tracks.findIndex(id => id !== tracks[0]);
+      if (j < 0) return;
+      [tracks[0], tracks[j]] = [tracks[j], tracks[0]];
+    }
+    await updateCdr(cdr, { tracks });
+    cdrChanged(cdr);
+    playSound('case');
+    toast(`Randomized and saved “${cdr.title}”.`);
+  } catch (err) {
+    console.error(err);
+    toast('Could not save the randomized CD-R.');
+  } finally {
+    const shown = findCdr(shownCdr);
+    button.disabled = !shown || shown.tracks.length < 2;
+  }
+};
 // ---------------------------------------------------------------- random pick
 // RANDOM: a quick roulette along the shelf, then it opens whatever it lands on. It picks from
 // what the shelf is showing (so a search narrows it down), and avoids what you just had.
