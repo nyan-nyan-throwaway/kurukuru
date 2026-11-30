@@ -133,9 +133,27 @@ I tested everything in a phone-sized Chrome. A few things are Safari-specific, s
 - **RANDOM** (2.4): next to the sort button. It spins along the shelf and opens whatever it lands
   on: an album, or a CD-R on the CD-Rs shelf. It picks from what the shelf is showing (so search
   first to narrow it down), skips what's playing, and won't land on the same one twice in a row.
-- **Display mode** (2.5): turn the phone sideways on Now Playing for a big clock, the spinning
+- **Display mode** (2.5): turn the phone sideways on Now Playing for the album's case with its disc spinning beside it, a big clock, the
   disc, the song, the current lyric line, a progress bar and the visualizer, in the album's
   colors. The screen stays on while it shows. Tap for ⏮ ⏯ ⏭ and CLOSE (which keeps it away
   until you turn the phone upright again). Turn it off in Settings → "Display mode when you
   turn the phone sideways". If an older home-screen icon won't turn sideways, remove it and
   add it to the Home Screen again.
+
+## New in version 2.7
+
+- **RANDOMIZE CD-R:** on a CD-R's page, shuffles its saved song order for good (it asks first).
+- **Last.fm scrobbling:** Settings → LAST.FM.
+  1. Make a free API account at [last.fm/api/account/create](https://www.last.fm/api/account/create):
+     any application name, and leave the callback URL empty. You get an **API key** and a
+     **shared secret**.
+  2. Paste both into Settings → LAST.FM and tap **CONNECT TO LAST.FM**.
+  3. Tap **OPEN LAST.FM**, choose **Yes, allow access**, then come back and tap **DONE**.
+
+  Each song shows as "now playing" on your profile while it plays, and scrobbles once you've
+  heard half of it (or 4 minutes); songs of 30 seconds or less don't count. Offline plays wait
+  and send when you're back (Last.fm only takes plays from the last two weeks). Use the same
+  key and secret in the desktop app. Turn it off any time with "Scrobble what I play".
+- **Now-playing widget for your website:** `nowplaying.html` (sent separately) shows what you're
+  listening to on your Last.fm profile, or the last thing you played and how long ago. See the
+  notes at the top of that file.

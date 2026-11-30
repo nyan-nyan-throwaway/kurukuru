@@ -43,24 +43,31 @@ export class DisplayView {
     const T = THEME, s = this.info();
     const accent = T.accent;
 
-    // ---- background: deep night with the album's colors glowing through
-    ctx.fillStyle = '#120d22'; ctx.fillRect(0, 0, W, H);
+    // ---- background: deep night with the album's colors glowing through (drawn once per album and size)
     const wash = this.backdrop(s.cover);
-    if (wash) {
-      ctx.save(); ctx.globalAlpha = .55; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(wash, -W * .1, -H * .1, W * 1.2, H * 1.2); ctx.restore();
+    const bgKey = [W, H, dpr, accent, this.blurKey].join('|');
+    if (bgKey !== this.bgKey) {
+      this.bgKey = bgKey;
+      const b = this.bg || (this.bg = document.createElement('canvas'));
+      b.width = Math.round(W * dpr); b.height = Math.round(H * dpr);
+      const g = b.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = '#120d22'; g.fillRect(0, 0, W, H);
+      if (wash) { g.save(); g.globalAlpha = .55; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(wash, -W * .1, -H * .1, W * 1.2, H * 1.2); g.restore(); }
+      const glow = g.createRadialGradient(W * .3, H * .5, 0, W * .3, H * .5, Math.max(W, H) * .75);
+      glow.addColorStop(0, rgba(accent, .30)); glow.addColorStop(.5, rgba(mix(accent, '#120d22', .6), .35)); glow.addColorStop(1, 'rgba(10,6,20,.82)');
+      g.fillStyle = glow; g.fillRect(0, 0, W, H);
+      const shade = g.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, 'rgba(10,6,20,.15)'); shade.addColorStop(1, 'rgba(10,6,20,.55)');
+      g.fillStyle = shade; g.fillRect(0, 0, W, H);
     }
-    const glow = ctx.createRadialGradient(W * .28, H * .5, 0, W * .28, H * .5, Math.max(W, H) * .75);
-    glow.addColorStop(0, rgba(accent, .30)); glow.addColorStop(.5, rgba(mix(accent, '#120d22', .6), .35)); glow.addColorStop(1, 'rgba(10,6,20,.82)');
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-    const shade = ctx.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, 'rgba(10,6,20,.15)'); shade.addColorStop(1, 'rgba(10,6,20,.55)');
-    ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(this.bg, 0, 0, W, H);
 
-    // ---- the disc, spinning
+    // ---- the case, with the disc peeking out from behind it and spinning
     const pad = Math.min(W, H) * .08;
-    const R = Math.min(H * .40, W * .22);
-    const cx = pad + R + W * .02, cy = H / 2;
+    const ch = Math.min(H * .62, W * .3 * 178 / 172), cw = ch * 172 / 178;
+    const caseX = pad + W * .01, caseY = (H - ch) / 2;
+    const R = ch * .46;
+    const cx = caseX + cw + R * .35, cy = H / 2;
     ctx.save();
     ctx.shadowColor = rgba(accent, .55); ctx.shadowBlur = R * .35;
     ctx.fillStyle = 'rgba(0,0,0,.35)'; circle(ctx, cx, cy, R * 1.01); ctx.fill();
@@ -81,6 +88,10 @@ export class DisplayView {
     const shine = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
     shine.addColorStop(0, 'rgba(255,255,255,.16)'); shine.addColorStop(.45, 'rgba(255,255,255,0)'); shine.addColorStop(.55, 'rgba(255,255,255,.07)'); shine.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.save(); circle(ctx, cx, cy, R); ctx.clip(); ctx.fillStyle = shine; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); ctx.restore();
+    if (s.caseImage) {
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = ch * .06; ctx.shadowOffsetY = ch * .02;
+      ctx.drawImage(s.caseImage, caseX, caseY, cw, ch); ctx.restore();
+    }
 
     // ---- the right side: clock, song, lyric, progress, visualizer
     const x0 = cx + R + W * .06, x1 = W - pad, colW = Math.max(120, x1 - x0);
@@ -101,9 +112,9 @@ export class DisplayView {
     ctx.fillStyle = '#fff';
     ctx.shadowColor = rgba(accent, .6); ctx.shadowBlur = H * .05;
     ctx.fillText(clock, x0, y);
-    const cw = ctx.measureText(clock).width;
+    const clockW = ctx.measureText(clock).width;
     ctx.shadowBlur = 0;
-    if (ampm) { ctx.font = font(H * .05, true); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText(ampm, x0 + cw + H * .02, y); }
+    if (ampm) { ctx.font = font(H * .05, true); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText(ampm, x0 + clockW + H * .02, y); }
     y += H * .07;
     ctx.font = font(H * .042, true); ctx.fillStyle = 'rgba(255,255,255,.55)';
     ctx.fillText(d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase(), x0, y);

@@ -146,6 +146,25 @@
       <button id="plexSync" class="hw-flat" hidden>SYNC NOW</button>
       <button id="plexDisconnect" class="hw-flat danger" hidden>DISCONNECT</button>
     </div>
+    <p class="silk">LAST.FM</p>
+    <p id="lfmStatus" class="dim"></p>
+    <div id="lfmSetup">
+      <p class="dim small">Scrobbles what you play to your Last.fm profile (and your website widget). You need your own free
+        Last.fm API account: make one at <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">last.fm/api/account/create</a>
+        (any name works; leave the callback URL empty), then paste its key and secret here. Use the same pair in the desktop app.</p>
+      <label>API key <input id="lfmKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Shared secret <input id="lfmSecret" type="password" autocomplete="off"></label>
+    </div>
+    <div id="lfmAllow" class="plex-link" hidden>
+      <p class="dim">Now open Last.fm and tap <b>Yes, allow access</b>, then come back here and tap DONE.</p>
+      <div class="row-buttons"><a id="lfmOpen" class="hw-flat primary" target="_blank" rel="noopener">OPEN LAST.FM</a><button id="lfmDone" class="hw-flat primary">DONE</button><button id="lfmCancel" class="hw-flat">CANCEL</button></div>
+    </div>
+    <label class="check" id="lfmOnRow" hidden><input type="checkbox" id="lfmOn"> Scrobble what I play</label>
+    <div class="row-buttons">
+      <button id="lfmConnect" class="hw-flat primary">CONNECT TO LAST.FM</button>
+      <button id="lfmSend" class="hw-flat" hidden>SEND NOW</button>
+      <button id="lfmDisconnect" class="hw-flat danger" hidden>DISCONNECT</button>
+    </div>
     <p class="silk">BACKUP</p>
     <p class="dim small">Saves your CD-Rs, obi designs, added pictures and lyrics, and settings into one file you can keep in Files or iCloud Drive.</p>
     <label class="check"><input type="checkbox" id="backupSongs"> Include imported songs (makes a much bigger file)</label>

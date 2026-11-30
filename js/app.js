@@ -2,6 +2,7 @@
 import { STICKERS, stickersOf } from './stickers.js';
 import { SHELLS, applyShell, shellPalette, shellTheme } from './shells.js';
 import { DisplayView } from './display.js';
+import { lastfm, startConnect, finishConnect, pendingConnect, authUrl, cancelConnect, disconnect as lfmDisconnect, nowPlaying, scrobble, flush as flushScrobbles } from './lastfm.js';
 import { MIX_KINDS, MIX_LENGTHS, makeMix, mixLook } from './mixer.js';
 import { toHsv } from './theme.js';
 import { THEME, setTheme, albumScheme, autoThemeName, SCHEME_KEYS, albumPalette, mix, rgba, hex, parse, smooth, crc32, darker } from './theme.js';
@@ -20,7 +21,7 @@ const { plex } = plexApi;
 import { lyricsFor, unlockSounds, playSound, playSoundEvery, sounds, analyzeSpectrum } from './audiofx.js';
 import { storageInfo, askPersist } from './db.js';
 
-const VERSION = '2.5';
+const VERSION = '2.7';
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- settings
@@ -364,8 +365,70 @@ audio.addEventListener('timeupdate', () => {
   heard += d;
   addListening(d * 1000);
   const need = Math.min(240, (isFinite(audio.duration) ? audio.duration : current.duration || 60) * .5);
-  if (!counted && heard >= need) { counted = true; countPlay(current.id, playingCdr); }
+  if (!counted && heard >= need) {
+    counted = true; countPlay(current.id, playingCdr);
+    scrobble(lfmTrack(current), startedAt.id === current.id ? startedAt.ms : Date.now() - heard * 1000);
+  }
 });
+
+// ---------------------------------------------------------------- Last.fm
+// "Now playing" as each song starts; a scrobble when it counts as a play (above).
+let startedAt = { id: null, ms: 0 };
+const lfmTrack = t => {
+  const album = lib.albums.get(t.albumKey);
+  return { title: t.title, artist: t.artist, album: t.album, albumArtist: album ? album.artist : '', duration: t.duration, number: t.track };
+};
+audio.addEventListener('playing', () => {
+  if (!current || startedAt.id === current.id) return;
+  startedAt = { id: current.id, ms: Date.now() - audio.currentTime * 1000 };
+  nowPlaying(lfmTrack(current));
+});
+function renderLastfm() {
+  const on = lastfm.connected, waiting = pendingConnect();
+  $('lfmSetup').hidden = on || waiting; $('lfmOnRow').hidden = !on;
+  $('lfmAllow').hidden = !waiting; if (waiting) $('lfmOpen').href = authUrl();
+  $('lfmConnect').hidden = on || waiting; $('lfmSend').hidden = !on || !lastfm.waiting; $('lfmDisconnect').hidden = !on;
+  $('lfmOn').checked = lastfm.enabled;
+  if (!$('lfmKey').value) $('lfmKey').value = lastfm.key;
+  const bits = [];
+  if (on) {
+    bits.push(`Connected as ${lastfm.user}.`);
+    if (lastfm.waiting) bits.push(`${plural(lastfm.waiting, 'scrobble')} waiting to send.`);
+    else if (lastfm.lastSent) bits.push(`Last scrobble sent ${new Date(lastfm.lastSent).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`);
+  } else bits.push(waiting ? 'Almost connected…' : 'Not connected.');
+  if (lastfm.lastError) bits.push(lastfm.lastError);
+  $('lfmStatus').textContent = bits.join(' ');
+}
+$('lfmConnect').onclick = async () => {
+  playSound('press');
+  const key = $('lfmKey').value.trim(), secret = $('lfmSecret').value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(key) || !/^[0-9a-f]{32}$/i.test(secret)) { toast('Paste the 32-letter API key and shared secret from your Last.fm API account.', 6); return; }
+  $('lfmConnect').disabled = true;
+  try { await startConnect(key, secret); }
+  catch (e) { toast(e.code === 10 || e.code === 26 ? 'Last.fm didn’t accept that API key. Check it and try again.' : `Couldn’t reach Last.fm: ${e.message}`, 7); }
+  finally { $('lfmConnect').disabled = false; renderLastfm(); }
+};
+async function tryFinish(quiet) {
+  try {
+    const user = await finishConnect();
+    if (user) { playSound('burned'); toast(`Connected to Last.fm as ${user}. Your plays will scrobble from now on.`, 6); }
+  } catch (e) { if (!quiet) toast(e.message, 7); }
+  renderLastfm();
+}
+$('lfmDone').onclick = () => { playSound('press'); tryFinish(false); };
+$('lfmCancel').onclick = () => { playSound('press'); cancelConnect(); renderLastfm(); };
+$('lfmDisconnect').onclick = () => { playSound('press'); lfmDisconnect(); renderLastfm(); toast('Disconnected from Last.fm.'); };
+$('lfmSend').onclick = async () => { playSound('press'); await flushScrobbles(); renderLastfm(); };
+$('lfmOn').addEventListener('change', () => { lastfm.enabled = $('lfmOn').checked; if (lastfm.enabled) flushScrobbles(); renderLastfm(); });
+const sendWaiting = () => { if (navigator.onLine !== false) flushScrobbles(); };
+window.addEventListener('online', sendWaiting);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (pendingConnect()) tryFinish(true);     // back from saying yes on Last.fm: finish without a tap if it can
+  sendWaiting();
+});
+setInterval(sendWaiting, 5 * 60 * 1000);
+sendWaiting();
 
 audio.addEventListener('ended', () => {
   heardFor = null;
@@ -1127,6 +1190,7 @@ $('plexDisconnect').onclick = async () => {
 async function openSettings() {
   $('setShell').value = settings.shell; $('setTheme').value = settings.theme; $('setDisc').value = settings.disc; $('setObi').checked = settings.obi;
   $('setDisplay').checked = settings.display !== false;
+  renderLastfm();
   $('setSky').checked = settings.sky; $('setMeter').checked = settings.meter; $('setLyrics').checked = settings.lyrics;
   $('setSounds').checked = settings.sounds; $('setFx').value = settings.fx;
   $('version').textContent = `Kurukuru CD for iPhone · version ${VERSION}`;
@@ -1303,10 +1367,24 @@ const displayView = new DisplayView($('dispCanvas'), disc, state, () => {
   for (let k = 0; k < lines.length && lines[k][0] <= ms; k++) lyric = lines[k][1];
   return {
     title: current ? current.title : '', artist: current ? current.artist : '', album: current ? current.album : '',
-    cover: disc.disc.image || null, lyric, position: ms,
+    cover: disc.disc.image || null, caseImage: displayCase(), lyric, position: ms,
     duration: isFinite(audio.duration) ? audio.duration * 1000 : state.duration || 0, playing: state.state === 'play',
   };
 });
+// The case for display mode: drawn once per album or CD-R (off screen), then reused every frame.
+const dispCaseCanvas = document.createElement('canvas');
+let dispCaseKey = '', dispCaseReady = false;
+function displayCase() {
+  if (!current) return null;
+  const cdr = playingCdr && findCdr(playingCdr), album = lib.albums.get(current.albumKey);
+  const key = cdr ? `cdr:${cdr.id}:${cdr.updated || 0}:${cdr.photo || ''}` : `${current.albumKey}:${THEME.name}`;
+  if (key !== dispCaseKey) {
+    dispCaseKey = key; dispCaseReady = false;
+    (cdr ? drawCdrCase(dispCaseCanvas, cdr) : album ? drawCase(dispCaseCanvas, album) : Promise.resolve())
+      .then(() => { if (dispCaseKey === key) dispCaseReady = true; }).catch(() => {});
+  }
+  return dispCaseReady ? dispCaseCanvas : null;
+}
 const sideways = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
 let wakeLock = null, awakeTimer = 0;
 async function keepScreenOn(on) {
@@ -2125,12 +2203,18 @@ function frame(now) {
   disc.energy = energy;
   document.documentElement.style.setProperty('--energy', energy.toFixed(3));
   document.documentElement.style.setProperty('--glow', playing ? (.35 + .65 * energy).toFixed(3) : '0');
+  const showing = !$('display').hidden;
+  if (showing) {
+    disc.step(dt);                                   // keep the disc turning, but don't draw the hidden player
+    if (now - (frame.dispAt || 0) > 32) { frame.dispAt = now; displayView.draw(now); }
+    requestAnimationFrame(frame);
+    return;
+  }
   if (disc.step(dt) || disc.dirty) disc.draw();
   if (lcd.needsFrame() || frame.lcdDirty !== state.title + state.state + state.lidOpen + state.shuffle + state.repeat + state.trackCount + state.disc) {
     lcd.draw(); frame.lcdDirty = state.title + state.state + state.lidOpen + state.shuffle + state.repeat + state.trackCount + state.disc;
   }
   drawKaraoke();
-  if (!$('display').hidden) displayView.draw(now);
   if (!dragging && current) {
     const d = isFinite(audio.duration) ? audio.duration : (state.duration / 1000 || 0);
     showBar(d ? audio.currentTime / d : 0);
