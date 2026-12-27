@@ -157,3 +157,11 @@ I tested everything in a phone-sized Chrome. A few things are Safari-specific, s
 - **Now-playing widget for your website:** `nowplaying.html` (sent separately) shows what you're
   listening to on your Last.fm profile, or the last thing you played and how long ago. See the
   notes at the top of that file.
+
+## New in version 2.8
+
+- Recently played albums are all the same size (a long album title used to stretch its case).
+- Settings → LAST.FM now says exactly what was last sent to Last.fm ("“Song” showed as now
+  playing at 8:01 PM ✓"), or what went wrong, so you can tell whether scrobbling is working.
+- The website widget is smaller by default (290 × 84), with a one-line `?size=tiny` (240 × 40)
+  and the old `?size=big`. See the notes at the top of `nowplaying.html`.

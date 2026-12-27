@@ -21,7 +21,7 @@ const { plex } = plexApi;
 import { lyricsFor, unlockSounds, playSound, playSoundEvery, sounds, analyzeSpectrum } from './audiofx.js';
 import { storageInfo, askPersist } from './db.js';
 
-const VERSION = '2.8';
+const VERSION = '3.0';
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- settings
@@ -443,6 +443,13 @@ audio.addEventListener('ended', () => {
   if (cdr && i === q.length - 1 && !state.shuffle) {
     playSound('end');
     playTrack(q[0], { autoplay: false, animate: false, cdr: cdr.id });
+    return;
+  }
+  // An album ends the same way (unless Settings says keep going): it stops, waiting at its first song.
+  if (!cdr && current && !state.shuffle && !settings.keepGoing && (i === q.length - 1 || (next && next.albumKey !== current.albumKey))) {
+    playSound('end');
+    const first = q.find(id => { const t = lib.tracks.get(id); return t && t.albumKey === current.albumKey; }) || current.id;
+    playTrack(first, { autoplay: false, animate: false });
     return;
   }
   const discEnds = !cdr && next && current && (next.albumKey !== current.albumKey || discOf(next) !== discOf(current));
@@ -1196,6 +1203,7 @@ async function openSettings() {
   renderLastfm();
   $('setSky').checked = settings.sky; $('setMeter').checked = settings.meter; $('setLyrics').checked = settings.lyrics;
   $('setSounds').checked = settings.sounds; $('setFx').value = settings.fx;
+  $('setAtEnd').value = settings.keepGoing ? 'next' : 'stop';
   $('version').textContent = `Kurukuru CD for iPhone · version ${VERSION}`;
   const info = await storageInfo();
   const mb = n => (n / 1048576).toFixed(n > 1048576 * 100 ? 0 : 1);
@@ -1210,7 +1218,8 @@ async function openSettings() {
 }
 function settingChanged() {
   Object.assign(settings, { shell: $('setShell').value, theme: $('setTheme').value, disc: $('setDisc').value, obi: $('setObi').checked, sky: $('setSky').checked,
-    meter: $('setMeter').checked, display: $('setDisplay').checked, lyrics: $('setLyrics').checked, sounds: $('setSounds').checked, fx: +$('setFx').value });
+    meter: $('setMeter').checked, display: $('setDisplay').checked, lyrics: $('setLyrics').checked, sounds: $('setSounds').checked, fx: +$('setFx').value,
+    keepGoing: $('setAtEnd').value === 'next' });
   saveSettings();
   state.showMeter = settings.meter; state.showLyrics = settings.lyrics;
   sounds.enabled = settings.sounds; sounds.volume = settings.fx / 100;
@@ -1218,7 +1227,7 @@ function settingChanged() {
   if (!(album && album.disc)) disc.setMode(settings.disc);
   applyTheme();
 }
-for (const id of ['setShell', 'setTheme', 'setDisc', 'setObi', 'setSky', 'setMeter', 'setDisplay', 'setLyrics', 'setSounds', 'setFx']) $(id).addEventListener('change', settingChanged);
+for (const id of ['setShell', 'setTheme', 'setDisc', 'setObi', 'setSky', 'setMeter', 'setDisplay', 'setLyrics', 'setSounds', 'setFx', 'setAtEnd']) $(id).addEventListener('change', settingChanged);
 $('setFx').addEventListener('change', () => playSound('press'));
 $('persistButton').onclick = async () => { const ok = await askPersist(); toast(ok ? 'Your music is marked to be kept.' : 'iPhone didn’t allow it yet. It usually does once the app is on your Home Screen.'); openSettings(); };
 $('openSettings').onclick = () => { playSound('press'); openSettings(); };

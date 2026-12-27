@@ -122,16 +122,20 @@ const srv = (path, params = {}) => {
   return u.toString();
 };
 
+// Plex hands lists back in pages, and a server may send fewer per page than asked for
+// (newer servers cap it), so step by what actually came back and keep going until the end.
+const PAGE = 500;
 async function getAll(path, params) {
   const out = [];
-  for (let start = 0; ; start += 1000) {
-    const page = await request(srv(path, { ...params, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': 1000 }),
+  for (let start = 0; ; ) {
+    const page = await request(srv(path, { ...params, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': PAGE }),
                                { timeout: 60000 });
     const mc = page.MediaContainer || {};
     const items = mc.Metadata || [];
     out.push(...items);
-    const total = mc.totalSize ?? mc.size ?? items.length;
-    if (!items.length || out.length >= total) break;
+    start += items.length;
+    const total = Number(mc.totalSize);
+    if (!items.length || (total > 0 && start >= total)) break;
   }
   return out;
 }
