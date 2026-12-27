@@ -21,7 +21,7 @@ const { plex } = plexApi;
 import { lyricsFor, unlockSounds, playSound, playSoundEvery, sounds, analyzeSpectrum } from './audiofx.js';
 import { storageInfo, askPersist } from './db.js';
 
-const VERSION = '2.7';
+const VERSION = '2.8';
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- settings
@@ -393,6 +393,9 @@ function renderLastfm() {
   const bits = [];
   if (on) {
     bits.push(`Connected as ${lastfm.user}.`);
+    const np = lastfm.lastNowPlaying, when = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (np) bits.push(np.ok ? `“${np.title}” showed as now playing at ${when(np.at)} ✓.` : `Couldn’t send “${np.title}” as now playing at ${when(np.at)}: ${np.error}`);
+    else bits.push('Nothing sent yet: play a song (it scrobbles once you’ve heard half of it).');
     if (lastfm.waiting) bits.push(`${plural(lastfm.waiting, 'scrobble')} waiting to send.`);
     else if (lastfm.lastSent) bits.push(`Last scrobble sent ${new Date(lastfm.lastSent).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`);
   } else bits.push(waiting ? 'Almost connected…' : 'Not connected.');

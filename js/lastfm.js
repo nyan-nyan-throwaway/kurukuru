@@ -26,6 +26,7 @@ export const lastfm = {
   get waiting() { return queue.length; },
   get lastError() { return cfg.lastError || ''; },
   get lastSent() { return cfg.lastSent || 0; },
+  get lastNowPlaying() { return cfg.lastNp || null; },     // { at, title, ok, error }
 };
 
 // ---------------------------------------------------------------- md5 (for request signatures)
@@ -121,8 +122,10 @@ const fields = t => {
 
 export async function nowPlaying(track) {
   if (!lastfm.connected || !lastfm.enabled) return;
-  try { await call({ method: 'track.updateNowPlaying', sk: cfg.session, ...fields(track) }, true); }
-  catch (e) { note(e); }
+  try {
+    await call({ method: 'track.updateNowPlaying', sk: cfg.session, ...fields(track) }, true);
+    cfg.lastNp = { at: Date.now(), title: track.title, ok: true }; cfg.lastError = ''; save();
+  } catch (e) { note(e); cfg.lastNp = { at: Date.now(), title: track.title, ok: false, error: cfg.lastError || e.message }; save(); }
 }
 
 // startedAt: when the song started playing (ms). Songs of 30 seconds or less don't count.
@@ -157,6 +160,7 @@ export function flush() {
 
 function note(e) {
   // 9 = the session was revoked on Last.fm's side: you'll need to connect again
+  console.warn('Last.fm:', e.code, e.message);
   if (e.code === 9 || e.code === 14) { cfg.session = ''; cfg.lastError = 'Last.fm disconnected this app: connect again in Settings.'; }
   else if (e.name === 'AbortError' || e instanceof TypeError) cfg.lastError = 'Can’t reach Last.fm right now; scrobbles will wait.';
   else if (e.code >= 500 || [11, 16, 29].includes(e.code)) cfg.lastError = 'Last.fm is busy or having trouble right now; scrobbles will wait.';

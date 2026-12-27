@@ -290,7 +290,8 @@ input.swatch[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; 
 .recent { grid-column: 1 / -1; margin-bottom: 4px; }
 .recent-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
 .recent-row::-webkit-scrollbar { display: none; }
-.recent-row .card { flex: 0 0 86px; }
+.recent-row .card { flex: 0 0 86px; width: 86px; min-width: 0; }   /* min-width: a long album title mustn't stretch its card */
+.recent-row .card b { max-width: 100%; }
 .shelf.stats { display: block; }
 .stat-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 2px 0 14px; }
 .stat-totals div { background: var(--list-bg); border-radius: 14px; padding: 10px 6px; text-align: center; }
